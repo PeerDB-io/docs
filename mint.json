@@ -194,8 +194,7 @@
             "usecases/streaming-query-replication/postgres-to-s3",
             "usecases/streaming-query-replication/postgres-to-snowflake"
           ]
-        },
-        "usecases/postgres-compatible-layer-for-bigquery-and-snowflake"
+        }
       ]
     },
     {
@@ -297,6 +296,11 @@
     }
   },
   "redirects": [
+    {
+      "source": "/usecases/postgres-compatible-layer-for-bigquery-and-snowflake",
+      "destination": "/introduction",
+      "permanent": true
+    },
     {
       "source": "/usecases/Real-time CDC/:slug*",
       "destination": "/usecases/real-time-cdc/:slug*",
