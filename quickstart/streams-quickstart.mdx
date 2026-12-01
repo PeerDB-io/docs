@@ -25,7 +25,7 @@ We currently support deploying and testing PeerDB using our Docker Compose file.
     ./run-peerdb.sh
     ```
 
-That's it! You now have PeerDB up and running on your machine, ready to query away!
+That's it! You now have PeerDB up and running on your machine, ready to go!
 
 ### Quickstart
 
@@ -120,20 +120,20 @@ Now that we've filled in all the mirror details.
 Let's click on **Create Mirror**, which will validate to check if everything is set up correctly, much like we did when creating peers and then will create the mirror.
 ![create-mirror](../images/streams-quickstart/cdc-3.jpeg)
 
-Connect to PeerDB via psql:
+Connect to the `source` database on the PeerDB internal Postgres instance via psql:
 
 ```bash
-psql "port=9900 host=localhost password=peerdb"
+psql "postgres://postgres:postgres@localhost:9901/source"
 ```
 And now we can run the below commands.
 ```sql
 --- Verify that the source table has zero rows
-SELECT id,c1,c2,t FROM source.public.test;
+SELECT id,c1,c2,t FROM public.test;
 ```
 
 ```sql
 --- Insert a row into the source table
-INSERT INTO source.public.test(c1, c2, t) VALUES(1, 2, 'oathbringer');
+INSERT INTO public.test(c1, c2, t) VALUES(1, 2, 'oathbringer');
 ```
 
 Within a minute, the row should be replicated to the target table. Let's click the mirror link on the `Mirrors` page which we landed on after creating the mirror:

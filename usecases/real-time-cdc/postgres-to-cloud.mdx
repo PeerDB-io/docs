@@ -82,29 +82,19 @@ Let's look at a short video showcasing CDC from PostgreSQL to Google Cloud Stora
 
 #### GCS peer
 1. Ensure you have an existing bucket to use.
-2. For GCS, you must [create a HMAC key-pair](https://cloud.google.com/storage/docs/authentication/managing-hmackeys) and use this for `ACCESS_KEY_ID` and `SECRET_ACCESS_KEY` in the Docker compose file.
+2. For GCS, you must [create a HMAC key-pair](https://cloud.google.com/storage/docs/authentication/managing-hmackeys) and use it as the access key ID and secret access key when creating the peer.
 
 ### Step 1: Add PostgreSQL and S3/GCS Peers
 
-Run the following commands to let PeerDB know about the existing PostgreSQL and S3.
+In the PeerDB UI (`http://localhost:3000`), go to **Peers** and click **New peer** to create a PostgreSQL peer and an S3 or GCS peer. See the [PostgreSQL](/connect/postgres/generic_postgres), [S3](/connect/s3) and [GCS](/connect/gcs) connector guides for the connection details each peer needs. GCS peers use the S3 peer type.
 
-```sql
--- Connect to PeerDB
-psql "port=9900 host=localhost password=peerdb"
-
--- Add PostgreSQL and Event Hubs peers
-CREATE PEER postgres_peer FROM PostgreSQL (...);
-CREATE PEER s3_peer FROM S3 (...);
--- Or, CREATE PEER gcs_peer FROM S3 (...);
-```
-
-Please refer to our CREATE PEER documentation for [storage peers](/sql/commands/create-peer#storage-peers-s3-and-gcs).
+You can also create peers programmatically with the [Create Peer API](/peerdb-api/endpoints/create-peer/overview).
 
 ### **Step 2: Real-Time CDC from PostgreSQL to S3/GCS by creating a MIRROR**
 
 #### Create MIRROR using UI
 
-If you prefer a UI, you can easily create a mirror using the PeerDB UI. Refer to the below video:
+In the PeerDB UI, go to **Mirrors**, click **New mirror** and choose **CDC**. Pick the PostgreSQL peer as the source and the S3/GCS peer as the destination, select the tables to replicate and their destination names, set the mirror options, then click **Validate Mirror** and **Create Mirror**. Refer to the below video:
 
 <div style={{ position: "relative", paddingBottom: "56.25%", height: 0 }}>
   <iframe
@@ -123,48 +113,47 @@ If you prefer a UI, you can easily create a mirror using the PeerDB UI. Refer to
   />
 </div>
 
-#### Create MIRROR using SQL
+#### Create MIRROR using the API
 
-To facilitate real-time Change Data Capture (CDC) from PostgreSQL to S3 or GCS, set up your peers and then create a mirror using the following SQL syntax:
+The [Create Mirror API](/peerdb-api/endpoints/create-mirror) creates the mirror programmatically:
 
-```sql
-CREATE MIRROR IF NOT EXISTS <mirror-name>
-FROM <postgres-peer-name> TO <storage-peer-name>
-WITH TABLE MAPPING(
-    <source-schema>.<table>:<destination_name>,
-    ... -- Repeat as required for multiple tables
-)
-WITH(
-    max_batch_size = <number>,
-    publication_name = '<publication-name>'
-);
-```
-
-Example:
-
-```sql
-CREATE MIRROR IF NOT EXISTS test_mirror_interop
-FROM test_pg_peer TO test_gcs_peer
-WITH TABLE MAPPING(
-    schema1.table1:dest_table1,
-    schema1.table2:dest_table2
-    -- Add more tables as required
-)
-WITH(
-    max_batch_size = 300000,
-    publication_name = 'test_publication'
-);
+```bash
+curl --request POST \
+  --url http://localhost:3000/api/v1/flows/cdc/create \
+  --header 'Authorization: Basic OnBlZXJkYg==' \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "connection_configs": {
+    "flow_job_name": "test_mirror_interop",
+    "source_name": "test_pg_peer",
+    "destination_name": "test_gcs_peer",
+    "table_mappings": [
+      {
+        "source_table_identifier": "schema1.table1",
+        "destination_table_identifier": "dest_table1"
+      },
+      {
+        "source_table_identifier": "schema1.table2",
+        "destination_table_identifier": "dest_table2"
+      }
+    ],
+    "do_initial_snapshot": false,
+    "max_batch_size": 300000,
+    "publication_name": "test_publication"
+  }
+}'
 ```
 
 Parameters:
 
-- **`mirror-name`**: Desired name for the mirror.
-- **`postgres-peer-name`**: Name of the PostgreSQL peer.
-- **`storage-peer-name`**: Name of the S3/GCS peer.
-- **max_batch_size**: Maximum number of records in a batch.
-- **publication_name**: Name of the publication.
+- **`flow_job_name`**: Desired name for the mirror.
+- **`source_name`**: Name of the PostgreSQL peer.
+- **`destination_name`**: Name of the S3/GCS peer.
+- **`table_mappings`**: Source tables and their destination names. Repeat as required for multiple tables.
+- **`max_batch_size`**: Maximum number of records in a batch.
+- **`publication_name`**: Name of the publication.
 
-Remember to adjust placeholder values (\<...\>) with your specific details and preferences.
+Remember to adjust the example values with your specific details and preferences.
 The example above has been abbreviated for clarity; ensure you provide all the necessary mappings and configurations in practice.
 
 ### Step 3: Monitor the MIRROR
@@ -173,11 +162,19 @@ You can connect to `localhost:8085` to get full visibility into the different jo
 
 ![Managing Mirror](../../images/managing_mirror.png)
 
-### Step 5: DROP MIRROR
+### Step 5: Drop Mirror
 
-To make it easy in your development and test environments, PeerDB also introduces the DROP MIRROR command. DROP MIRROR drops all the underlying objects that CREATE MIRROR generates. More details are available in this [PR](https://github.com/PeerDB-io/peerdb/pull/93).
+To drop the mirror, open **Mirrors** in the PeerDB UI, click the delete icon next to the mirror and confirm. Dropping a mirror removes the underlying objects PeerDB created for it. More details are available in this [PR](https://github.com/PeerDB-io/peerdb/pull/93).
 
-```sql
--- drop the mirror
-DROP MIRROR test_mirror_interop;
+You can also drop it with the [Change Mirror State API](/peerdb-api/endpoints/change-mirror-state):
+
+```bash
+curl --request POST \
+  --url http://localhost:3000/api/v1/mirrors/state_change \
+  --header 'Authorization: Basic OnBlZXJkYg==' \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "flowJobName": "test_mirror_interop",
+  "requestedFlowState": "STATUS_TERMINATING"
+}'
 ```

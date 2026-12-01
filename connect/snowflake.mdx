@@ -229,36 +229,3 @@ In the PeerDB UI, after selecting Snowflake as the source, you can configure the
 </Frame>
 
 Validate the connection and create the Peer!
-
-### PeerDB SQL
-
-In the PeerDB SQL interface, you can create a peer to Snowflake using the following command:
-
-<Warning>
-  `password` is NOT the account password. It is the password used to encrypt the
-  private key, if using an encrypted private key.
-</Warning>
-
-```sql
-CREATE PEER snowflake_peer FROM SNOWFLAKE WITH
-(
-  account_id = '<snowflake_account_identifier>',
-  username = '<user_name>',
-  private_key ='<private_key>',
-  password = '<password>' -- only provide when the private key is encrypted
-  database = '<database_name>',
-  schema = '<schema>', -- default schema (most likely PUBLIC)
-  warehouse = '<warehouse_name>',
-  role = '<role_name>'
-);
-
--- Query away tables in Snowflake
-SELECT * FROM sf_peer.<schema>.<tablename>;
-```
-
-### Considerations
-
-1. **Database Specific:** PeerDB only supports querying tables within a database. Cross database joins are not supported yet.
-2. **Supported Datatypes:** All string, numeric and timestamp based datatypes are supported for querying.
-3. **SQL Coverage:** Most SQL constructs in reads incl. Simple Selects, JOINs, aggregations, window functions, CTEs etc are supported. You can run both Postgres compatible and SF compatible queries through PeerDBs interface.
-4. **Error Handling:** If a query fails on the Snowflake side because of lack of auth or query coverage or timeout, PeerDB handles that error and propagates the entire message as a JSON text to the end-user. We also capture this ERROR message within PeerDB logs.

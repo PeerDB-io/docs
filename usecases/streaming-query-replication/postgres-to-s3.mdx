@@ -8,56 +8,103 @@ Streaming Query Replication (QRep) is a deprecated mirror type and no longer act
 
 PeerDB can stream your PostgreSQL data to your S3 bucket in the form of `.avro` files. Please **fill in your AWS credentials** in [PeerDB's docker-compose file](https://github.com/PeerDB-io/peerdb/blob/e9fe3e03e242abc37a7526d7132c1f7232e00e5f/docker-compose.yml#L89-L91C36) before running it.
 
-### Step 1: CREATE Postgres and S3 Peers
-    1. [CREATE Postgres PEER](/sql/commands/create-peer#postgresql-peer). Make sure it satisfies the prerequisites required for our mirror.
-    2. [CREATE S3 PEER](/sql/commands/create-peer#s3-peer)
+### Step 1: Create Postgres and S3 Peers
 
-### Step 2: Create and populate tables on the Postgres PEER
-    Below script helps creates and populate `peerdb_demo` with 10 rows on your PostgreSQL peer.
-    ```sh
-    curl https://gist.github.com/Amogh-Bharadwaj/64d7f6cb22e35b766e6a09b05479b201/raw --output setup.sh
-    chmod +x setup.sh
-    # "postgres://user:password@hostname:5432/dbname"
-    # is the connection string of your PostgreSQL peer.
-    ./setup.sh "postgres://user:password@hostname:5432/dbname"
-    rm setup.sh
-    ```
+In the PeerDB UI (`http://localhost:3000`), go to **Peers** > **Create Peer** and create:
+
+1. A PostgreSQL peer (`postgres_peer`). See the [PostgreSQL connector guide](/connect/postgres/generic_postgres) and make sure it satisfies the prerequisites required for our mirror.
+2. An S3 peer (`s3_peer`). See the [S3 connector guide](/connect/s3).
+
+You can also create peers with the [Create Peer API](/peerdb-api/endpoints/create-peer/overview).
+
+### Step 2: Create and populate tables on the Postgres database
+
+The script below creates and populates `peerdb_demo` with 10 rows on your PostgreSQL database.
+
+```sh
+curl https://gist.github.com/Amogh-Bharadwaj/64d7f6cb22e35b766e6a09b05479b201/raw --output setup.sh
+chmod +x setup.sh
+# "postgres://user:password@hostname:5432/dbname"
+# is the connection string of your PostgreSQL database.
+./setup.sh "postgres://user:password@hostname:5432/dbname"
+rm setup.sh
+```
 
 ### Step 3: Kick off Streaming Query Replication
 
-    ```sql
-    CREATE MIRROR postgres_to_s3_tutorial
-    FROM postgres_peer TO s3_peer FOR
-    $$SELECT * FROM peerdb_demo WHERE id BETWEEN {{.start}} AND {{.end}}$$
-    WITH (
-        watermark_column = 'id',
-        watermark_table_name = 'peerdb_demo',
-        mode = 'append',
-        parallelism = 10,
-        refresh_interval = 10,
-        destination_table_name = 'peerdb_demo',
-        num_rows_per_partition = 2
-    );
-    ```
+In the PeerDB UI, go to **Mirrors** > **New Mirror** and select **Query Replication**. Name the mirror `postgres_to_s3_tutorial`, select `postgres_peer` as the source peer and `s3_peer` as the destination peer, and enter the following **Replication Query**:
 
-### Step 4: Monitor the MIRROR
-You can connect to ``localhost:8085`` to gain full visibility into the different jobs and steps that PeerDB performs under the hood to manage the MIRROR.
-
-### Step 5: Validate the MIRROR
-In a few seconds the MIRROR should complete syncing data. Now validate the data on both postgres and S3 peers. The number of `.avro` files in the bucket should be equal to the number of partitions (total rows in your source table divided by `num_rows_per_partition`). In this case, there should be exactly `5` files.
 ```sql
-select (count(*)/2) as no_of_avro_files from postgres_peer.peerdb_demo;
+SELECT * FROM peerdb_demo WHERE id BETWEEN {{.start}} AND {{.end}}
 ```
+
+Then fill in the settings:
+
+- **Source Table**: `public.peerdb_demo`
+- **Watermark Column**: `id`
+- **Destination Table Name**: `peerdb_demo`
+- **Write Type**: `APPEND`
+- **Maximum Parallel Workers**: `10`
+- **Sync Interval (Seconds)**: `10`
+- **Rows Per Partition**: `2`
+
+Alternatively, create the same mirror through the API:
+
+```bash
+curl --request POST \
+  --url http://localhost:3000/api/v1/flows/qrep/create \
+  --header 'Authorization: Basic OnBlZXJkYg==' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "qrep_config": {
+      "flow_job_name": "postgres_to_s3_tutorial",
+      "source_name": "postgres_peer",
+      "destination_name": "s3_peer",
+      "query": "SELECT * FROM peerdb_demo WHERE id BETWEEN {{.start}} AND {{.end}}",
+      "watermark_table": "public.peerdb_demo",
+      "watermark_column": "id",
+      "destination_table_identifier": "peerdb_demo",
+      "write_mode": { "write_type": "QREP_WRITE_MODE_APPEND" },
+      "max_parallel_workers": 10,
+      "wait_between_batches_seconds": 10,
+      "num_rows_per_partition": 2
+    }
+  }'
+```
+
+The `Authorization` header is `Basic` followed by the base64 encoding of `:<PeerDB UI password>` (`OnBlZXJkYg==` is `:peerdb`).
+
+### Step 4: Monitor the mirror
+
+You can check the mirror's status on its page in the PeerDB UI. You can also connect to `localhost:8085` to gain full visibility into the different jobs and steps that PeerDB performs under the hood to manage the mirror.
+
+### Step 5: Validate the mirror
+
+In a few seconds the mirror should complete syncing data. Now validate the data in PostgreSQL and S3. The number of `.avro` files in the bucket should be equal to the number of partitions (total rows in your source table divided by **Rows Per Partition**). In this case, there should be exactly `5` files.
+
+Run this on the source PostgreSQL database:
+
+```sql
+SELECT (count(*)/2) AS no_of_avro_files FROM peerdb_demo;
+```
+
+Then count the files in the bucket:
 
 ```shell
-aws ls <your-s3-peer-url> --recursive | wc -l
+aws s3 ls <your-s3-peer-url> --recursive | wc -l
 ```
 
-### Step 5: DROP MIRROR
+### Step 6: Drop the mirror
 
-To make it easy in your development and test environments, PeerDB also introduces the DROP MIRROR command. DROP MIRROR drops all the underlying objects that CREATE MIRROR generates. More details are available in this [PR](https://github.com/PeerDB-io/peerdb/pull/93).
+To drop the mirror and the underlying objects PeerDB created for it, go to **Mirrors** in the PeerDB UI, click the delete icon on the mirror's row, and confirm. Alternatively, use the [change mirror state API](/peerdb-api/endpoints/change-mirror-state):
 
-```sql
--- drop the mirror
-DROP MIRROR <mirror_name>;
+```bash
+curl --request POST \
+  --url http://localhost:3000/api/v1/mirrors/state_change \
+  --header 'Authorization: Basic OnBlZXJkYg==' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "flowJobName": "postgres_to_s3_tutorial",
+    "requestedFlowState": "STATUS_TERMINATING"
+  }'
 ```
