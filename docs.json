@@ -1,0 +1,317 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "PeerDB Docs: Setup your ETL in minutes.",
+  "colors": {
+    "primary": "#248736",
+    "light": "#248736",
+    "dark": "#248736"
+  },
+  "favicon": "/favicon.png",
+  "navigation": {
+    "anchors": [
+      {
+        "anchor": "Documentation",
+        "icon": "book-open",
+        "groups": [
+          {
+            "group": "Home",
+            "pages": [
+              "introduction",
+              "architecture",
+              "why-peerdb"
+            ]
+          },
+          {
+            "group": "Quickstart",
+            "pages": [
+              "quickstart/quickstart",
+              "quickstart/streams-quickstart"
+            ]
+          },
+          {
+            "group": "PeerDB Cloud",
+            "pages": [
+              "peerdb-cloud/cloud-quickstart",
+              "peerdb-cloud/cloud-security",
+              "peerdb-cloud/peerdb-cloud-pricing-faq",
+              "peerdb-cloud/cloud-trust-center",
+              "peerdb-cloud/ip-table",
+              "peerdb-cloud/aws-private-link"
+            ]
+          },
+          {
+            "group": "Setup",
+            "pages": [
+              {
+                "group": "PostgreSQL Setup Guide",
+                "pages": [
+                  "connect/postgres/rds_postgres",
+                  "connect/postgres/supabase_postgres_peerdb_cloud",
+                  "connect/postgres/supabase_postgres",
+                  "connect/postgres/cloudsql_postgres",
+                  "connect/postgres/azure_flexible_server_postgres",
+                  "connect/postgres/crunchy_bridge",
+                  "connect/postgres/neon_postgres",
+                  "connect/postgres/generic_postgres",
+                  "connect/postgres/unsupported_providers"
+                ]
+              },
+              "connect/cockroachdb",
+              {
+                "group": "Clickhouse Setup Guide",
+                "pages": [
+                  "connect/clickhouse/clickhouse-cloud",
+                  "connect/clickhouse/clickhouse"
+                ]
+              },
+              "connect/snowflake",
+              "connect/bigquery",
+              "connect/gcs",
+              "connect/s3",
+              "connect/elasticsearch"
+            ]
+          },
+          {
+            "group": "Queues Setup",
+            "pages": [
+              "connect/kafka",
+              "connect/confluent-cloud",
+              "connect/pubsub"
+            ]
+          },
+          {
+            "group": "Mirror",
+            "pages": [
+              "mirror/cdc-pg-clickhouse",
+              "mirror/cdc-supabase-clickhouse",
+              "mirror/cdc-neon-clickhouse",
+              "mirror/cdc-pg-bq",
+              "mirror/cdc-pg-sf",
+              "mirror/cdc-pg-pg",
+              "mirror/cdc-pg-kafka",
+              "mirror/cdc-pg-elasticsearch",
+              "mirror/upgrade"
+            ]
+          },
+          {
+            "group": "5-minute Tutorials",
+            "pages": [
+              "tutorials/realtime-streaming-of-query-results"
+            ]
+          },
+          {
+            "group": "Features",
+            "pages": [
+              "features/pause-mirror",
+              "features/edit-mirror",
+              "features/resync-mirror",
+              "features/schema-changes",
+              "features/replicating-partitioned-tables",
+              "features/feature-matrix",
+              "features/supported-connectors",
+              {
+                "group": "Alerting",
+                "pages": [
+                  "features/alerting/slack-alerting",
+                  "features/alerting/email-alerting"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Data types",
+            "pages": [
+              "datatypes/datatype-matrix"
+            ]
+          },
+          {
+            "group": "Best practices",
+            "pages": [
+              "bestpractices/clickhouse_datamodeling",
+              "bestpractices/heartbeat",
+              "bestpractices/postgres-upgrade",
+              "bestpractices/generated_columns",
+              "bestpractices/clickhouse_toast_columns",
+              "bestpractices/ordering-key-different"
+            ]
+          },
+          {
+            "group": "Use-cases",
+            "pages": [
+              {
+                "group": "Real-time Change Data Capture from Postgres",
+                "pages": [
+                  "usecases/real-time-cdc/overview",
+                  "usecases/real-time-cdc/postgres-to-postgres",
+                  "usecases/real-time-cdc/postgres-to-bigquery",
+                  "usecases/real-time-cdc/postgres-to-snowflake",
+                  "usecases/real-time-cdc/postgres-to-azure-eventhubs",
+                  "usecases/real-time-cdc/postgres-to-cloud"
+                ]
+              },
+              {
+                "group": "Streaming Query Replication",
+                "pages": [
+                  "usecases/streaming-query-replication/overview",
+                  "usecases/streaming-query-replication/postgres-to-postgres",
+                  "usecases/streaming-query-replication/postgres-to-bigquery",
+                  "usecases/streaming-query-replication/postgres-to-s3",
+                  "usecases/streaming-query-replication/postgres-to-snowflake"
+                ]
+              }
+            ]
+          },
+          {
+            "group": "Benchmarks",
+            "pages": [
+              "benchmarks/benchmarking-Postgres-Replication:-PeerDB-vs-Airbyte"
+            ]
+          },
+          {
+            "group": "Contributing",
+            "pages": [
+              "dev/running-tests"
+            ]
+          },
+          {
+            "group": "Metrics and Tuning",
+            "pages": [
+              "metrics/important_cdc_configs",
+              "metrics/native-metrics"
+            ]
+          },
+          {
+            "group": "FAQs",
+            "pages": [
+              "faqs/faqs"
+            ]
+          }
+        ]
+      },
+      {
+        "anchor": "API Reference",
+        "icon": "browser",
+        "groups": [
+          {
+            "group": "API Endpoints",
+            "pages": [
+              "peerdb-api/reference",
+              {
+                "group": "Create Peer",
+                "pages": [
+                  "peerdb-api/endpoints/create-peer/overview",
+                  "peerdb-api/endpoints/create-peer/postgres",
+                  "peerdb-api/endpoints/create-peer/clickhouse",
+                  "peerdb-api/endpoints/create-peer/kafka",
+                  "peerdb-api/endpoints/create-peer/snowflake"
+                ]
+              },
+              "peerdb-api/endpoints/create-mirror",
+              "peerdb-api/endpoints/peer-info",
+              "peerdb-api/endpoints/mirror-logs",
+              "peerdb-api/endpoints/cdc-batches",
+              "peerdb-api/endpoints/mirror-status",
+              "peerdb-api/endpoints/change-mirror-state",
+              {
+                "group": "Scripts",
+                "pages": [
+                  "peerdb-api/endpoints/scripts/list-scripts",
+                  "peerdb-api/endpoints/scripts/create-script"
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "anchor": "Lua Reference",
+        "icon": "file-code",
+        "groups": [
+          {
+            "group": "Lua Reference",
+            "pages": [
+              "lua/reference",
+              "lua/kafka",
+              "lua/pubsub",
+              "lua/eventhubs"
+            ]
+          }
+        ]
+      },
+      {
+        "anchor": "GitHub",
+        "href": "https://github.com/PeerDB-io/peerdb",
+        "icon": "github"
+      },
+      {
+        "anchor": "Changelog",
+        "href": "https://github.com/PeerDB-io/peerdb/releases",
+        "icon": "list"
+      },
+      {
+        "anchor": "Community",
+        "href": "https://slack.peerdb.io",
+        "icon": "slack"
+      }
+    ]
+  },
+  "logo": {
+    "light": "/logo/docs-logo-light.png",
+    "dark": "/logo/docs-logo-dark.png"
+  },
+  "navbar": {
+    "primary": {
+      "type": "button",
+      "label": "Get Started",
+      "href": "https://app.peerdb.cloud"
+    }
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/PeerDB-io"
+    }
+  },
+  "integrations": {
+    "ga4": {
+      "measurementId": "G-1V9ZZCZMB7"
+    }
+  },
+  "redirects": [
+    {
+      "source": "/usecases/postgres-compatible-layer-for-bigquery-and-snowflake",
+      "destination": "/introduction",
+      "permanent": true
+    },
+    {
+      "source": "/sql",
+      "destination": "/peerdb-api/reference",
+      "permanent": true
+    },
+    {
+      "source": "/sql/:slug*",
+      "destination": "/peerdb-api/reference",
+      "permanent": true
+    },
+    {
+      "source": "/quickstart/sql-quickstart",
+      "destination": "/quickstart/quickstart",
+      "permanent": true
+    },
+    {
+      "source": "/usecases/Real-time CDC/:slug*",
+      "destination": "/usecases/real-time-cdc/:slug*",
+      "permanent": true
+    },
+    {
+      "source": "/usecases/Streaming Query Replication/:slug*",
+      "destination": "/usecases/streaming-query-replication/:slug*",
+      "permanent": true
+    },
+    {
+      "source": "/mirror/ordering-key-different",
+      "destination": "/bestpractices/ordering-key-different",
+      "permanent": true
+    }
+  ]
+}

@@ -94,7 +94,7 @@ The `Authorization` header is `Basic` followed by the base64 encoding of `:<Peer
             1. **Upsert Key Columns** (`write_mode.upsert_key_columns`): in upsert mode, you need to specify a set of columns that uniquely identify a row. This helps perform the upsert operation.
     4. **Maximum Parallel Workers** (`max_parallel_workers`, optional) represents the number of workers used to read from the source and sync to the target. This helps with workload management on the source and target.
         1. If you have a powerful PostgreSQL server or if it is a read-replica, you can configure a higher value. In scenarios where you want to put less load on the source, you can choose a lower value.
-    5. **Sync Interval (Seconds)** (`wait_between_batches_seconds`, optional) is the time to wait, in seconds, between sync runs. The default is 30 seconds.
+    5. **Sync Interval (Seconds)** (`wait_between_batches_seconds`, optional) is the time to wait, in seconds, between sync runs. The UI defaults it to 30 seconds; if the API request omits it, PeerDB waits 5 seconds.
 3. `updated_at BETWEEN {{.start}} AND {{.end}}` in the Replication Query tells PeerDB which part(s) of the query should be scoped by the watermark column for the rows to be synced.
 
 ### Step 3: Validate the Mirror
