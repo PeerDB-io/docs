@@ -25,7 +25,7 @@ Otherwise, drop the target tables and start the mirror again.
 ### What is sync interval in PeerDB CDC?
 **For Warehouse peers (Postgres, Snowflake, BigQuery, Clickhouse etc.):
 PeerDB continuously reads rows from the WAL and stores them as internal, temporary staging files.
-Once the sync interval is reached, PeerDB starts to flush the rows that it has read uptil that point into the target warehouse.
+Once the sync interval is reached, PeerDB starts to flush the rows that it has read up to that point into the target warehouse.
 
 **For PeerDB Streams**:
 Sync interval is not applicable. PeerDB Streams syncs data to your queue as soon as it is read from the WAL.
@@ -33,7 +33,7 @@ Sync interval is not applicable. PeerDB Streams syncs data to your queue as soon
 ### What is pull batch size in PeerDB CDC?
 **For Warehouse peers (Postgres, Snowflake, BigQuery, Clickhouse etc.):
 PeerDB continuously reads rows from the WAL and stores them as internal, temporary staging files.
-Once PeerDB has read `pull_batch_size` amount of rows, PeerDB starts to flush the rows that it has read uptil that point into the target warehouse.
+Once PeerDB has read `pull_batch_size` amount of rows, PeerDB starts to flush the rows that it has read up to that point into the target warehouse.
 
 ### The current sync has read more than pull batch size number of rows/has been running for more than sync interval time. Why is it still running?
 Probably because you have long running transactions in your source database. PeerDB waits for the transactions to commit before flushing the rows to the destination.
