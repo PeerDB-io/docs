@@ -88,7 +88,7 @@ Valid geospatial data is written on BigQuery and Snowflake in `Well-Known Text (
 while to PostgreSQL destinations it is written as it is received.
 
 #### HStore Data
-PeerDB writes `HSTORE` data as `JSON` on BigQuery. All intricaces of the `HSTORE` data type are preserved, such as:
+PeerDB writes `HSTORE` data as `JSON` on BigQuery. All intricacies of the `HSTORE` data type are preserved, such as:
 - `NULL` values. Example: `'"a"=>NULL'` will be written as `{"a":null}`
 - Empty keys. Example: `'""=>1'` will be written as `{"":1}`
 - Overriding duplicate key values. Example: `'"a"=>"1", "a"=>"2"'` will be written as `{"a":2}`
