@@ -38,7 +38,7 @@ At PeerDB, we are building a specialized data-movement tool for Postgres. With t
 
 Demo of replicating a partitioned table in Postgres to Snowflake. It covers various scenarios such as adding new partitions, adding columns, dropping partitions and so on.
 
-1. **Just specify the parent table for replication** - While kicking off the [MIRROR](https://docs.peerdb.io/sql/commands/create-mirror#mirror-for-cdc) (a.k.a. replication) you just need to specify the name of the partitioned table (the parent) that you want to replicate. You don't need to specify the names of each partition. PeerDB takes care of a) Taking the initial snapshot of data across all the partitions and applying it to the target and b) Replaying CDC in real-time across all the partitions to the target table.
+1. **Just specify the parent table for replication** - While kicking off the [MIRROR](/peerdb-api/endpoints/create-mirror) (a.k.a. replication) you just need to specify the name of the partitioned table (the parent) that you want to replicate. You don't need to specify the names of each partition. PeerDB takes care of a) Taking the initial snapshot of data across all the partitions and applying it to the target and b) Replaying CDC in real-time across all the partitions to the target table.
 
 2. **New partitions can be created and replicated** - As new partitions are created and data is added to them, PeerDB automatically replicates that data to the target table.
 

@@ -101,31 +101,13 @@ TLS is enabled by default for CockroachDB peers. CockroachDB Cloud clusters and 
 
 <Step title="Create the Peer on PeerDB">
 
-You can create the CockroachDB peer through the PeerDB UI or via SQL.
-
-**Using the UI:**
-
 1. Head over to the PeerDB UI and click on **Create Peer**. Select **CockroachDB** as the source.
 2. Fill in the connection details of your CockroachDB cluster, using the user you created earlier. The default port is `26257`.
 3. For TLS clusters, provide the **Root Certificate** if needed. For insecure clusters, turn on **Disable TLS?**.
 4. To connect through an SSH tunnel, turn on **Configure SSH Tunnel** and fill in the SSH host, port, user and credentials.
 5. Click on **Validate** and once that's green, you can go ahead and click on **Create** to create the peer!
 
-**Using SQL:**
-
-```sql
-CREATE PEER cockroachdb_peer FROM COCKROACHDB WITH
-(
-    host = '<hostname>',
-    port = '26257',
-    user = 'peerdb_user',
-    password = '<password>',
-    database = '<dbname>',
-    root_ca = '<root_ca_certificate_pem>'
-);
-```
-
-See [Creating Peers](/sql/commands/create-peer#cockroachdb-peer) for the full list of options.
+You can also create the peer programmatically with the [Create Peer API](/peerdb-api/endpoints/create-peer/overview).
 
 </Step>
 </Steps>

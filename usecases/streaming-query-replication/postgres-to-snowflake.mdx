@@ -8,7 +8,7 @@ Streaming Query Replication (QRep) is a deprecated mirror type and no longer act
 
 ### Scenario
 
-Let's consider a scenario where we have an "events" table and a "users" table in PostgreSQL. We want to periodically sync data from these two tables in PostgreSQL to Snowflake. However, we only want to sync a few columns filtered based on the country (USA) and create a single denormalized view of the data in Snowflake. Let's see how we can achieve this within a few minutes and a few SQL commands using PeerDB.
+Let's consider a scenario where we have an "events" table and a "users" table in PostgreSQL. We want to periodically sync data from these two tables in PostgreSQL to Snowflake. However, we only want to sync a few columns filtered based on the country (USA) and create a single denormalized view of the data in Snowflake. Let's see how we can achieve this within a few minutes using PeerDB.
 
 ### Demo
 
@@ -33,70 +33,85 @@ This demo shows PeerDB syncing a table with 100 million rows from PostgreSQL to 
 
 ### Step 1: Add PostgreSQL and Snowflake Peers
 
-Run the following commands to add the PostgreSQL and Snowflake Peers to PeerDB:
+In the PeerDB UI (`http://localhost:3000`), go to **Peers** > **Create Peer** and create a PostgreSQL peer (`postgres_peer`) and a Snowflake peer (`snowflake_peer`). See the [PostgreSQL](/connect/postgres/generic_postgres) and [Snowflake](/connect/snowflake) connector guides for the required settings. You can also create peers with the [Create Peer API](/peerdb-api/endpoints/create-peer/overview).
 
-```sql
--- Connect to PeerDB
-psql "port=9900 host=localhost password=peerdb"
+Ensure that [permissions for the Snowflake](/connect/snowflake#setup-roles-and-permissions) user and database you wish to use are properly configured.
 
--- Add PostgreSQL and Snowflake peers
-CREATE PEER postgres_peer FROM postgres (...);
-CREATE PEER snowflake_peer FROM snowflake (...);
-```
-Ensure that [permissions for the Snowflake](/sql/commands/create-peer#granting-permissions) user and database you wish to use is properly configured.
-
-Make sure to replace `(…)` with the appropriate connection details for both the PostgreSQL and Snowflake instances. More details on adding peers are available [here](/sql/commands/create-peer).
-
-### **Step 2: Set up MIRROR to Transform and Sync Data**
+### Step 2: Set up Mirror to Transform and Sync Data
 
 With the peers set up, you can create a mirror that facilitates periodic sync from PostgreSQL to Snowflake with custom transformations.
 
+In the PeerDB UI, go to **Mirrors** > **New Mirror** and select **Query Replication**. Name the mirror `streaming_query_pg_to_sf`, select `postgres_peer` as the source peer and `snowflake_peer` as the destination peer, and enter the following **Replication Query**:
+
 ```sql
--- Customizable ETL from PostgreSQL to Snowflake
-CREATE MIRROR streaming_query_pg_to_sf FROM
-	postgres_peer TO snowflake_peer FOR
-$$
-  SELECT * FROM events WHERE
-  updated_at BETWEEN {{.start}} AND {{.end}}
-$$
-WITH (
-	destination_table_name = 'public.events',
-	watermark_column = 'updated_at',
-	watermark_table_name = 'public.events',
-	mode = 'upsert',
-	unique_key_columns = 'id',
-	parallelism = 64,
-	refresh_interval = 30,
-	num_rows_per_partition = 50000
-);
+SELECT * FROM events WHERE
+updated_at BETWEEN {{.start}} AND {{.end}}
 ```
+
+Then fill in the settings:
+
+- **Source Table**: `public.events`
+- **Watermark Column**: `updated_at`
+- **Destination Table Name**: `public.events`
+- **Write Type**: `UPSERT`
+- **Upsert Key Columns**: `id`
+- **Maximum Parallel Workers**: `64`
+- **Sync Interval (Seconds)**: `30`
+- **Rows Per Partition**: `50000`
+
+Alternatively, create the same mirror through the API:
+
+```bash
+curl --request POST \
+  --url http://localhost:3000/api/v1/flows/qrep/create \
+  --header 'Authorization: Basic OnBlZXJkYg==' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "qrep_config": {
+      "flow_job_name": "streaming_query_pg_to_sf",
+      "source_name": "postgres_peer",
+      "destination_name": "snowflake_peer",
+      "query": "SELECT * FROM events WHERE updated_at BETWEEN {{.start}} AND {{.end}}",
+      "watermark_table": "public.events",
+      "watermark_column": "updated_at",
+      "destination_table_identifier": "public.events",
+      "write_mode": {
+        "write_type": "QREP_WRITE_MODE_UPSERT",
+        "upsert_key_columns": ["id"]
+      },
+      "max_parallel_workers": 64,
+      "wait_between_batches_seconds": 30,
+      "num_rows_per_partition": 50000
+    }
+  }'
+```
+
+The `Authorization` header is `Basic` followed by the base64 encoding of `:<PeerDB UI password>` (`OnBlZXJkYg==` is `:peerdb`).
 
 1. In the SELECT query, we address the scenario by choosing only a few columns, enriching some columns using the JOIN operation, and filtering based on the country.
-2. The OPTIONS clause provides granular control when configuring the MIRROR:
-    1. **watermark_column (Required)** represents a sequentially incrementing integer or timestamp column. PeerDB uses this column to keep track of the processed rows and the ones that need to be processed.
-    2. **watermark_table (Required)** is the table that PeerDB iterates sequentially based on the watermark_column. The fact table is a good candidate for the watermark_table.
-    3. **mode (Required)** tells PeerDB whether it should append data to the target or perform an upsert operation (update if the row exists).
-        1. If your data is append-only, a sequential ID or a created_at column can be a good watermark, and you can choose the mode **append_only.**
-        2. If your data is updated, make sure to have an "updated_at" column for PeerDB to identify the most recent version of the row. Choose the mode **upsert** to update already existing rows on the target.
-            1. **unique_key:** In the upsert mode, you need to specify a set of columns (unique_key) that uniquely identify a row. This helps perform the upsert operation.
-    4. **parallelism (Optional)** represents the number of threads used to read from the source and sync to the target. This helps with workload management on the source and target.
-        1. If you have a powerful PostgreSQL server or if it is a read-replica, you can configure a higher parallelism value. In scenarios where you want to put less load on the source, you can choose a lower value.
-    5. **refresh_interval (Optional)** helps configure the frequency (in minutes) at which the sync should run. If not specified, PeerDB syncs the data continuously without pauses.\
-    6. More details on the OPTIONs can be found [here](https://github.com/PeerDB-io/peerdb/issues/139).
-3. `updated_at BETWEEN {{.start}} AND {{.end}}` in the SELECT statement provides input to PeerDB on which part(s) of the query should be scoped by the watermark column for the rows to be synced.
+2. The mirror settings provide granular control when configuring the mirror (API field names in parentheses):
+    1. **Watermark Column** (`watermark_column`, required) represents a sequentially incrementing integer or timestamp column. PeerDB uses this column to keep track of the processed rows and the ones that need to be processed.
+    2. **Source Table** (`watermark_table`, required) is the table that PeerDB iterates sequentially based on the watermark column. The fact table is a good candidate.
+    3. **Write Type** (`write_mode.write_type`, required) tells PeerDB whether it should append data to the target or perform an upsert operation (update if the row exists).
+        1. If your data is append-only, a sequential ID or a created_at column can be a good watermark, and you can choose **APPEND**.
+        2. If your data is updated, make sure to have an "updated_at" column for PeerDB to identify the most recent version of the row. Choose **UPSERT** to update already existing rows on the target.
+            1. **Upsert Key Columns** (`write_mode.upsert_key_columns`): in upsert mode, you need to specify a set of columns that uniquely identify a row. This helps perform the upsert operation.
+    4. **Maximum Parallel Workers** (`max_parallel_workers`, optional) represents the number of workers used to read from the source and sync to the target. This helps with workload management on the source and target.
+        1. If you have a powerful PostgreSQL server or if it is a read-replica, you can configure a higher value. In scenarios where you want to put less load on the source, you can choose a lower value.
+    5. **Sync Interval (Seconds)** (`wait_between_batches_seconds`, optional) is the time to wait, in seconds, between sync runs. The UI defaults it to 30 seconds; if the API request omits it, PeerDB waits 5 seconds.
+3. `updated_at BETWEEN {{.start}} AND {{.end}}` in the Replication Query tells PeerDB which part(s) of the query should be scoped by the watermark column for the rows to be synced.
 
-### **Step 3: Validate the Mirror**
+### Step 3: Validate the Mirror
 
-Using the same PostgreSQL-compatible SQL interface of PeerDB, you can quickly validate the MIRROR.
+Compare row counts by running the following query on the source PostgreSQL database and in Snowflake (for example, in a Snowflake worksheet). You can also check the mirror's status on its page in the PeerDB UI.
 
 ```sql
--- Validate the mirror
-SELECT COUNT(*) FROM snowflake_peer.events;
+SELECT COUNT(*) FROM public.events;
 ```
 
-### Step 4: Monitor the MIRROR
+### Step 4: Monitor the Mirror
 
-You can connect to `localhost:8085` to gain full visibility into the different jobs and steps that PeerDB performs under the hood to manage the MIRROR.
+You can connect to `localhost:8085` to gain full visibility into the different jobs and steps that PeerDB performs under the hood to manage the mirror.
 
 ![Managing Mirror](../../images/managing_mirror.png)
 

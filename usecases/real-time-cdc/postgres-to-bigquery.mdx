@@ -8,7 +8,7 @@ BigQuery as a **destination** is deprecated and no longer actively maintained. I
 
 ### Scenario
 
-Suppose you have a banking application running on PostgreSQL. There are two tables: "users" and "transactions." You want to sync these tables in real-time to BigQuery for analytics purposes, such as real-time fraud detection. Let's see how we can make this happen within a few minutes and a few SQL commands using PeerDB.
+Suppose you have a banking application running on PostgreSQL. There are two tables: "users" and "transactions." You want to sync these tables in real-time to BigQuery for analytics purposes, such as real-time fraud detection. Let's see how we can make this happen within a few minutes using PeerDB.
 
 ### Prerequisites
 
@@ -24,58 +24,18 @@ Suppose you have a banking application running on PostgreSQL. There are two tabl
     3. [GCP Cloud SQL PostgreSQL](https://cloud.google.com/sql/docs/postgres/replication/configure-logical-replication#configure-your-postgresql-instance)
 
 ### Step 1: Add Postgres and BigQuery Peers
-Run the following commands to let PeerDB know about the existing Postgres and BigQuery Peers.
 
-```sql
--- Connect to PeerDB
-psql "port=9900 host=localhost password=peerdb"
+In the PeerDB UI (`http://localhost:3000`), go to **Peers** and click **New peer** to create a PostgreSQL peer (for example `postgres_peer`) and a BigQuery peer (for example `bigquery_peer`). See the [PostgreSQL](/connect/postgres/generic_postgres) and [BigQuery](/connect/bigquery) connector guides for the connection details each peer needs.
 
--- Add Postgres and BigQuery peers
-CREATE PEER postgres_peer FROM postgres (...);
-CREATE PEER bigquery_peer FROM bigquery (...);
-```
-
-Make sure to replace **`(…)`** with the appropriate connection details for both the PostgreSQL and BigQuery instances. More details on adding PEERs are available [here](/sql/commands/create-peer).
+You can also create peers programmatically with the [Create Peer API](/peerdb-api/endpoints/create-peer/overview).
 
 ### **Step 2: Real-Time CDC from PostgreSQL to BigQuery**
 
 With the peers set up, you can create a mirror that facilitates real-time CDC from PostgreSQL to BigQuery.
 
-#### Create MIRROR using SQL
-
-```sql
--- Real-time CDC from PostgreSQL to BigQuery
-CREATE MIRROR real_time_cdc
-FROM postgres_peer TO bigquery_peer
-WITH TABLE MAPPING (public.transactions:transactions, public.users:users)
-WITH (
-  do_initial_copy = true,
-  snapshot_sync_mode='avro',
-  snapshot_num_rows_per_partition = 500000,
-  snapshot_max_parallel_workers = 4,
-  snapshot_num_tables_in_parallel = 4,
-  snapshot_staging_path = '<your_gcs_bucket>' // Needed for AVRO snapshot mode
-);
-```
-Since no CDC sync mode has been specified above, CDC will be performed in `sql` mode.
-
-To perform CDC via AVRO mode, you must set the following:
-```
-  cdc_sync_mode = 'avro'
-  cdc_staging_path = '<your_gcs_bucket>'
-```
-
-If you observe, **TABLE MAPPING** represents the table name mapping between the two Postgres peers. The final `WITH` clause captures if you wanted to include initial snapshot as a part of the MIRROR. If you don't include that `WITH`, peerdb assumes that you don't want to perform an initial snapshot. If just reads the slot and replays the changes to the target.
-
-1. Data type mapping between [Postgres and BigQuery](/datatypes/datatype-matrix).
-2. If you want additional types to be supported or want to alter the existing data type mapping, please reach out to us. We can aim to support that within a few days. Also, PeerDB is [fully open source](https://github.com/PeerDB-io/peerdb), so feel free to submit a PR.
-
-> **PeerDB also supports replicating TOAST columns very efficiently**. Unlike most CDC tools, you don't need to set up REPLICA IDENTITY FULL for replicating TOAST columns. This [PR](https://github.com/PeerDB-io/peerdb/pull/111) captures the infrastructural optimizations that PeerDB takes to support TOAST columns.
-> 
-
 #### Create MIRROR using UI
 
-If you prefer a UI, you can easily create a mirror using the PeerDB UI (localhost:3000). Refer to the below video:
+In the PeerDB UI (`http://localhost:3000`), go to **Mirrors**, click **New mirror** and choose **CDC**. Pick `postgres_peer` as the source and `bigquery_peer` as the destination, select the tables to replicate and their destination names, set the snapshot options, then click **Validate Mirror** and **Create Mirror**. The [Postgres to BigQuery mirror guide](/mirror/cdc-pg-bq) walks through each option. Refer to the below video:
 
 <div style={{ position: "relative", paddingBottom: "56.25%", height: 0 }}>
   <iframe
@@ -94,16 +54,65 @@ If you prefer a UI, you can easily create a mirror using the PeerDB UI (localhos
   />
 </div>
 
+#### Create MIRROR using the API
+
+The [Create Mirror API](/peerdb-api/endpoints/create-mirror) creates the mirror programmatically:
+
+```bash
+curl --request POST \
+  --url http://localhost:3000/api/v1/flows/cdc/create \
+  --header 'Authorization: Basic OnBlZXJkYg==' \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "connection_configs": {
+    "flow_job_name": "real_time_cdc",
+    "source_name": "postgres_peer",
+    "destination_name": "bigquery_peer",
+    "table_mappings": [
+      {
+        "source_table_identifier": "public.transactions",
+        "destination_table_identifier": "transactions"
+      },
+      {
+        "source_table_identifier": "public.users",
+        "destination_table_identifier": "users"
+      }
+    ],
+    "do_initial_snapshot": true,
+    "snapshot_num_rows_per_partition": 500000,
+    "snapshot_max_parallel_workers": 4,
+    "snapshot_num_tables_in_parallel": 4,
+    "snapshot_staging_path": "<your_gcs_bucket>",
+    "cdc_staging_path": "<your_gcs_bucket>"
+  }
+}'
+```
+
+`snapshot_staging_path` and `cdc_staging_path` set the GCS bucket used to stage Avro files during the initial snapshot and CDC respectively.
+
+`table_mappings` maps each source table to its destination table in the BigQuery dataset. `do_initial_snapshot` controls whether PeerDB copies the existing rows before streaming changes. If it is `false`, PeerDB only reads the replication slot and replays new changes to the target.
+
+1. Data type mapping between [Postgres and BigQuery](/datatypes/datatype-matrix).
+2. If you want additional types to be supported or want to alter the existing data type mapping, please reach out to us. We can aim to support that within a few days. Also, PeerDB is [fully open source](https://github.com/PeerDB-io/peerdb), so feel free to submit a PR.
+
+> **PeerDB also supports replicating TOAST columns very efficiently**. Unlike most CDC tools, you don't need to set up REPLICA IDENTITY FULL for replicating TOAST columns. This [PR](https://github.com/PeerDB-io/peerdb/pull/111) captures the infrastructural optimizations that PeerDB takes to support TOAST columns.
+>
 
 ### **Step 3: Validate the Mirror**
 
-Through the same PeerDB's Postgres-compatible SQL interface, you can quickly validate the MIRROR (real-time CDC).
+Compare row counts directly in each database. Run this on the source PostgreSQL with `psql` or any Postgres client:
 
 ```sql
--- Validate the mirror
-SELECT COUNT(*) FROM bigquery_peer.transactions;
-SELECT COUNT(*) FROM postgres_peer.public.transactions;
+SELECT COUNT(*) FROM public.transactions;
 ```
+
+And this in the BigQuery console, against the dataset configured on the BigQuery peer:
+
+```sql
+SELECT COUNT(*) FROM `<project_id>.<dataset_id>.transactions`;
+```
+
+You can also check the rows synced per table on the mirror's page in the PeerDB UI.
 
 ### Step 4: Monitor the MIRROR
 You can connect to `localhost:8085` to get full visibility into the different jobs and steps that PeerDB is taking under the covers to manage the MIRROR.
