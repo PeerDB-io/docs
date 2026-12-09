@@ -144,6 +144,8 @@ curl --request POST \
 }'
 ```
 
+The `Authorization` header is `Basic` followed by the base64 encoding of `:<PeerDB UI password>` (`OnBlZXJkYg==` is `:peerdb`).
+
 Parameters:
 
 - **`flow_job_name`**: Desired name for the mirror.

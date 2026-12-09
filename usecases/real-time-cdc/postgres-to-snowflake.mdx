@@ -12,27 +12,6 @@ Let's look at how we can seamlessly perform Change-Data Capturing (CDC) from Pos
 
 Suppose you have a banking application running on PostgreSQL. There are two tables: "users" and "transactions." You want to sync these tables in real-time to Snowflake for analytics purposes, such as real-time fraud detection. Let's see how we can make this happen within a few minutes using PeerDB.
 
-### Demo
-
-This demo shows PeerDB syncing a table with 100 million rows from PostgreSQL to Snowflake in few minutes.
-
-<div style={{ position: "relative", paddingBottom: "56.25%", height: 0 }}>
-  <iframe
-    src="https://www.loom.com/embed/a872562608864995b9016e67c3221693?sid=6d342a2c-2f44-49f6-8765-1db03c133f7e"
-    frameBorder={0}
-    webkitallowfullscreen=""
-    mozallowfullscreen=""
-    allowFullScreen=""
-    style={{
-      position: "absolute",
-      top: 0,
-      left: 0,
-      width: "100%",
-      height: "100%"
-    }}
-  />
-</div>
-
 ### Prerequisites
 
 1. Enable logical decoding in Postgres. Ensure that the following settings/GUCs are properly configured:
@@ -111,6 +90,8 @@ curl --request POST \
   }
 }'
 ```
+
+The `Authorization` header is `Basic` followed by the base64 encoding of `:<PeerDB UI password>` (`OnBlZXJkYg==` is `:peerdb`).
 
 `snapshot_staging_path` and `cdc_staging_path` set where Avro files are staged during the initial snapshot and CDC respectively. Set them to an existing S3 bucket URL, or leave them empty for PeerDB to stage the Avro files internally.
 

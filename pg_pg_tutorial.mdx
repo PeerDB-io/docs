@@ -94,6 +94,8 @@ curl --request POST \
   }'
 ```
 
+The `Authorization` header is `Basic` followed by the base64 encoding of `:<PeerDB UI password>` (`OnBlZXJkYg==` is `:peerdb`).
+
 Each request returns `{"status": "CREATED", "message": ""}` on success.
 
 #### CDC Mirror

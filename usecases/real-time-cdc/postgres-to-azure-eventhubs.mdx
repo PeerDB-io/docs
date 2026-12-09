@@ -27,7 +27,7 @@ Suppose you have a banking application running on PostgreSQL. There are two tabl
 
 ### Step 1: Add PostgreSQL and Event Hubs Peers
 
-In the PeerDB UI (`http://localhost:3000`), go to **Peers** and click **New peer** to create a PostgreSQL peer (for example `postgres_peer`) and an Event Hubs peer (for example `eventhubs_peer`). See the [PostgreSQL connector guide](/connect/postgres/generic_postgres) for the source; the Event Hubs peer takes the connection details for each namespace you want to sync to.
+In the PeerDB UI (`http://localhost:3000`), go to **Peers** and click **New peer** to create a PostgreSQL peer (for example `test_pg_peer`) and an Event Hubs peer (for example `test_eh_peer`). See the [PostgreSQL connector guide](/connect/postgres/generic_postgres) for the source; the Event Hubs peer takes the connection details for each namespace you want to sync to.
 
 You can also create peers programmatically with the [Create Peer API](/peerdb-api/endpoints/create-peer/overview).
 
@@ -71,6 +71,8 @@ curl --request POST \
   }
 }'
 ```
+
+The `Authorization` header is `Basic` followed by the base64 encoding of `:<PeerDB UI password>` (`OnBlZXJkYg==` is `:peerdb`).
 
 Parameters:
 

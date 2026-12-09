@@ -88,6 +88,8 @@ curl --request POST \
 }'
 ```
 
+The `Authorization` header is `Basic` followed by the base64 encoding of `:<PeerDB UI password>` (`OnBlZXJkYg==` is `:peerdb`).
+
 `snapshot_staging_path` and `cdc_staging_path` set the GCS bucket used to stage Avro files during the initial snapshot and CDC respectively.
 
 `table_mappings` maps each source table to its destination table in the BigQuery dataset. `do_initial_snapshot` controls whether PeerDB copies the existing rows before streaming changes. If it is `false`, PeerDB only reads the replication slot and replays new changes to the target.

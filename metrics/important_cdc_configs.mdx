@@ -10,7 +10,7 @@ The behavior of PeerDB while consuming changes from the logical replication slot
 
 3. `PEERDB_CDC_IDLE_TIMEOUT_SECONDS` defaults to 60s. This is set as an environment variable for the flow worker. OR
 
-4. `max_batch_size` defaults to 100K. It can be set in the mirror's advanced settings in the UI, or with the `max_batch_size` field of the [Create Mirror API](/peerdb-api/endpoints/create-mirror).
+4. `max_batch_size` defaults to 250K. It can be set in the mirror's advanced settings in the UI, or with the `max_batch_size` field of the [Create Mirror API](/peerdb-api/endpoints/create-mirror).
 
 
 Below are the list of a few recommendations that you can follow while tuning `PEERDB_CDC_IDLE_TIMEOUT_SECONDS` and `max_batch_size`
