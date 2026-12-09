@@ -28,7 +28,7 @@ Or if you have a ClickHouse cluster
 CREATE USER peerdb_user IDENTIFIED BY '<password>';
 
 -- PeerDB needs to create tables and insert data into the tables.
--- Drop table permission is needed for DROP MIRROR support
+-- Drop table permission is needed to drop mirrors
 GRANT INSERT, SELECT, DROP, CREATE TABLE ON peerdb.* to peerdb_user;
 
 -- PeerDB uses an intermediary S3 stage for performance

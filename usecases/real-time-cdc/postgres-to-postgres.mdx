@@ -4,29 +4,9 @@ title: "PostgreSQL To PostgreSQL"
 
 Let's look at how we can seamlessly perform Change-Data Capturing (CDC) from PostgreSQL to PostgreSQL.
 
-### Demo
-
-This demo shows PeerDB syncing a table with 100 million rows from PostgreSQL to PostgreSQL in few minutes using parallelized initial load and change data capture.
-<div style={{ position: "relative", paddingBottom: "56.25%", height: 0 }}>
-  <iframe
-    src="https://www.loom.com/embed/c2a3191efaed4c1abe399ddd08600076?sid=5a465aa5-4dd4-4b9c-91cc-f3074d22ca2d"
-    frameBorder={0}
-    webkitallowfullscreen=""
-    mozallowfullscreen=""
-    allowFullScreen=""
-    style={{
-      position: "absolute",
-      top: 0,
-      left: 0,
-      width: "100%",
-      height: "100%"
-    }}
-  />
-</div>
-
 ### Scenario
 
-Suppose you have a banking application running on PostgreSQL. There are two tables: "users" and "transactions." You want to sync these tables in real-time to another PostgreSQL server. Let's see how we can make this happen within a few minutes and a few SQL commands using PeerDB.
+Suppose you have a banking application running on PostgreSQL. There are two tables: "users" and "transactions." You want to sync these tables in real-time to another PostgreSQL server. Let's see how we can make this happen within a few minutes using PeerDB.
 
 ### Prerequisites
 
@@ -43,49 +23,63 @@ Suppose you have a banking application running on PostgreSQL. There are two tabl
 
 ### Step 1: Create Two PostgreSQL Peers
 
-Run the following commands to let PeerDB know about the existingpeers.
+In the PeerDB UI (`http://localhost:3000`), go to **Peers** and click **New peer** to create a peer for each PostgreSQL instance, for example `postgres_peer_1` (source) and `postgres_peer_2` (destination). See the [PostgreSQL connector guide](/connect/postgres/generic_postgres) for the connection details each peer needs.
 
-```sql
--- Connect to PeerDB
-psql "port=9900 host=localhost password=peerdb"
-
--- Add Postgres and PostgreSQL peers
-CREATE PEER postgres_peer_1 FROM postgres (...);
-CREATE PEER postgres_peer_2 FROM postgres (...);
-```
-
-Make sure to replace **`(…)`** with the appropriate connection details for the two PostgreSQL instances. More details on adding PEERs are available [here](/sql/commands/create-peer).
+You can also create peers programmatically with the [Create Peer API](/peerdb-api/endpoints/create-peer/overview).
 
 ### **Step 2: Real-Time CDC from PostgreSQL to PostgreSQL**
 
 With the peers set up, you can create a mirror that facilitates real-time CDC from PostgreSQL to PostgreSQL.
 
-```sql
--- Real-time CDC between two Postgres peers
--- Make sure tables are schema qualified
-CREATE MIRROR real_time_cdc
-FROM postgres_peer_1 TO postgres_peer_2
-WITH TABLE MAPPING (public.transactions:public.transactions, public.users:public.users)
-WITH (
-  do_initial_copy = true,
-  snapshot_sync_mode='sql',
-  snapshot_num_rows_per_partition = 500000,
-  snapshot_max_parallel_workers = 4,
-  snapshot_num_tables_in_parallel = 4
-);
+In the PeerDB UI, go to **Mirrors**, click **New mirror** and choose **CDC**. Pick `postgres_peer_1` as the source and `postgres_peer_2` as the destination, select the `public.users` and `public.transactions` tables, set the snapshot options, then click **Validate Mirror** and **Create Mirror**. The [Postgres to Postgres mirror guide](/mirror/cdc-pg-pg) walks through each option.
+
+The equivalent [Create Mirror API](/peerdb-api/endpoints/create-mirror) call:
+
+```bash
+curl --request POST \
+  --url http://localhost:3000/api/v1/flows/cdc/create \
+  --header 'Authorization: Basic OnBlZXJkYg==' \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "connection_configs": {
+    "flow_job_name": "real_time_cdc",
+    "source_name": "postgres_peer_1",
+    "destination_name": "postgres_peer_2",
+    "table_mappings": [
+      {
+        "source_table_identifier": "public.transactions",
+        "destination_table_identifier": "public.transactions"
+      },
+      {
+        "source_table_identifier": "public.users",
+        "destination_table_identifier": "public.users"
+      }
+    ],
+    "do_initial_snapshot": true,
+    "snapshot_num_rows_per_partition": 500000,
+    "snapshot_max_parallel_workers": 4,
+    "snapshot_num_tables_in_parallel": 4
+  }
+}'
 ```
 
-If you observe, **TABLE MAPPING** represents the table name mapping between the two Postgres peers. The final `WITH` clause captures if you wanted to include initial snapshot as a part of the MIRROR. If you don't include that `WITH`, peerdb assumes that you don't want to perform an initial snapshot. If just reads the slot and replays the changes to the target.
+The `Authorization` header is `Basic` followed by the base64 encoding of `:<PeerDB UI password>` (`OnBlZXJkYg==` is `:peerdb`).
+
+`table_mappings` maps each source table to its destination table; make sure table names are schema qualified. `do_initial_snapshot` controls whether PeerDB copies the existing rows before streaming changes. If it is `false`, PeerDB only reads the replication slot and replays new changes to the target.
 
 ### **Step 3: Validate the Mirror**
 
-Through the same PeerDB's Postgres-compatible SQL interface, you can quickly validate the MIRROR (real-time CDC).
+Connect to each database with its own client and compare row counts:
 
 ```sql
--- Validate the mirror
-SELECT COUNT(*) FROM postgres_peer_1.public.transactions;
-SELECT COUNT(*) FROM postgres_peer_2.public.transactions;
+-- Run on the source PostgreSQL
+SELECT COUNT(*) FROM public.transactions;
+
+-- Run on the destination PostgreSQL
+SELECT COUNT(*) FROM public.transactions;
 ```
+
+You can also check the rows synced per table on the mirror's page in the PeerDB UI.
 
 ### Step 4: Monitor the MIRROR
 

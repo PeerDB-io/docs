@@ -6,80 +6,113 @@ title: "PostgreSQL to PostgreSQL"
 Streaming Query Replication (QRep) is a deprecated mirror type and no longer actively maintained. It remains fully functional and no code is currently being removed. We recommend [CDC (Change Data Capture)](/usecases/real-time-cdc/overview) as the actively-maintained mirror type for new mirrors.
 </Warning>
 
-### Step 1: CREATE Two Postgres Peers
+### Step 1: Create two Postgres Peers
 
-    There is a guide available for creating a PostgreSQL peer here: [CREATE Postgres PEER](/sql/commands/create-peer#postgresql-peer)
+In the PeerDB UI (`http://localhost:3000`), go to **Peers** > **Create Peer** and create a source peer (`postgres_peer_source`) and a destination peer (`postgres_peer_destination`). See the [PostgreSQL connector guide](/connect/postgres/generic_postgres) for the required settings. You can also create peers with the [Create Peer API](/peerdb-api/endpoints/create-peer/overview).
 
-### Step 2: Create and populate tables on the source Postgres PEER
+### Step 2: Create and populate tables on the source Postgres database
 
-    Run the following SQL on your source PostgreSQL peer to create and populate `pgbench_history` with dummy data:
-    ```sql
-    DROP TABLE IF EXISTS pgbench_history;
-
-    CREATE TABLE pgbench_history (
-        tid integer,
-        bid integer,
-        aid integer,
-        delta integer,
-        mtime timestamp without time zone,
-        filler character(22)
-    );
-
-    INSERT INTO pgbench_history (tid, bid, aid, delta, mtime, filler)
-    SELECT
-        (random() * 10)::int,
-        (random() * 10)::int,
-        (random() * 100000)::int,
-        (random() * 10000 - 5000)::int,
-        now() - (random() * interval '30 days'),
-        lpad('', 22)
-    FROM generate_series(1, 10000);
-
-    CREATE INDEX pgbench_history_mtime_idx ON pgbench_history(mtime);
-    ```
-
-### Step 3: Create pgbench_history table on the destination PEER
-
-    ```sql
-    CREATE TABLE pgbench_history (tid integer, bid integer,
-    aid integer, delta integer, mtime timestampntz, filler text);
-    ```
-
-### Step 4: Kick off MIRROR with 8 threads and batch size of 10 seconds
-
-    ```sql
-    CREATE MIRROR postgres_to_postgres_tutorial
-    FROM postgres_peer_source TO postgres_peer_destination FOR
-    $$SELECT * FROM public.pgbench_history WHERE mtime BETWEEN {{.start}} AND {{.end}}$$
-    WITH (
-    	watermark_column = 'mtime',
-    	watermark_table_name = 'pgbench_history',
-    	mode = 'append',
-    	parallelism = 8,
-    	refresh_interval = 10,
-    	destination_table_name = 'public.pgbench_history',
-      num_rows_per_partition = 10000
-    );
-    ```
-
-### Step 5: Monitor the MIRROR
-
-You can connect to `localhost:8085` to gain full visibility into the different jobs and steps that PeerDB performs under the hood to manage the MIRROR.
-
-### Step 6: Validate the MIRROR
-
-In 1-2 minutes the MIRROR should complete syncing data. Now validate the data on both postgres peers. Number of rows should match on both sides.
+Run the following SQL on your source PostgreSQL database to create and populate `pgbench_history` with dummy data:
 
 ```sql
-SELECT count(*) FROM postgres_peer_1.pgbench_history;
-SELECT count(*) FROM postgres_peer_2.pgbench_history;
+DROP TABLE IF EXISTS pgbench_history;
+
+CREATE TABLE pgbench_history (
+    tid integer,
+    bid integer,
+    aid integer,
+    delta integer,
+    mtime timestamp without time zone,
+    filler character(22)
+);
+
+INSERT INTO pgbench_history (tid, bid, aid, delta, mtime, filler)
+SELECT
+    (random() * 10)::int,
+    (random() * 10)::int,
+    (random() * 100000)::int,
+    (random() * 10000 - 5000)::int,
+    now() - (random() * interval '30 days'),
+    lpad('', 22)
+FROM generate_series(1, 10000);
+
+CREATE INDEX pgbench_history_mtime_idx ON pgbench_history(mtime);
 ```
 
-### Step 5: DROP MIRROR
-
-To make it easy in your development and test environments, PeerDB also introduces the DROP MIRROR command. DROP MIRROR drops all the underlying objects that CREATE MIRROR generates. More details are available in this [PR](https://github.com/PeerDB-io/peerdb/pull/93).
+### Step 3: Create pgbench_history table on the destination Postgres database
 
 ```sql
--- drop the mirror
-DROP MIRROR <mirror_name>;
+CREATE TABLE pgbench_history (tid integer, bid integer,
+aid integer, delta integer, mtime timestamp, filler text);
+```
+
+### Step 4: Kick off a mirror with 8 workers and a 10 second sync interval
+
+In the PeerDB UI, go to **Mirrors** > **New Mirror** and select **Query Replication**. Name the mirror `postgres_to_postgres_tutorial`, select `postgres_peer_source` as the source peer and `postgres_peer_destination` as the destination peer, and enter the following **Replication Query**:
+
+```sql
+SELECT * FROM public.pgbench_history WHERE mtime BETWEEN {{.start}} AND {{.end}}
+```
+
+Then fill in the settings:
+
+- **Source Table**: `public.pgbench_history`
+- **Watermark Column**: `mtime`
+- **Destination Table Name**: `public.pgbench_history`
+- **Write Type**: `APPEND`
+- **Maximum Parallel Workers**: `8`
+- **Sync Interval (Seconds)**: `10`
+- **Rows Per Partition**: `10000`
+
+Alternatively, create the same mirror through the API:
+
+```bash
+curl --request POST \
+  --url http://localhost:3000/api/v1/flows/qrep/create \
+  --header 'Authorization: Basic OnBlZXJkYg==' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "qrep_config": {
+      "flow_job_name": "postgres_to_postgres_tutorial",
+      "source_name": "postgres_peer_source",
+      "destination_name": "postgres_peer_destination",
+      "query": "SELECT * FROM public.pgbench_history WHERE mtime BETWEEN {{.start}} AND {{.end}}",
+      "watermark_table": "public.pgbench_history",
+      "watermark_column": "mtime",
+      "destination_table_identifier": "public.pgbench_history",
+      "write_mode": { "write_type": "QREP_WRITE_MODE_APPEND" },
+      "max_parallel_workers": 8,
+      "wait_between_batches_seconds": 10,
+      "num_rows_per_partition": 10000
+    }
+  }'
+```
+
+The `Authorization` header is `Basic` followed by the base64 encoding of `:<PeerDB UI password>` (`OnBlZXJkYg==` is `:peerdb`).
+
+### Step 5: Monitor the mirror
+
+You can check the mirror's status on its page in the PeerDB UI. You can also connect to `localhost:8085` to gain full visibility into the different jobs and steps that PeerDB performs under the hood to manage the mirror.
+
+### Step 6: Validate the mirror
+
+In 1-2 minutes the mirror should complete syncing data. Now validate the data by running the following query on both the source and destination databases. The number of rows should match on both sides.
+
+```sql
+SELECT count(*) FROM pgbench_history;
+```
+
+### Step 7: Drop the mirror
+
+To drop the mirror and the underlying objects PeerDB created for it, go to **Mirrors** in the PeerDB UI, click the delete icon on the mirror's row, and confirm. Alternatively, use the [change mirror state API](/peerdb-api/endpoints/change-mirror-state):
+
+```bash
+curl --request POST \
+  --url http://localhost:3000/api/v1/mirrors/state_change \
+  --header 'Authorization: Basic OnBlZXJkYg==' \
+  --header 'Content-Type: application/json' \
+  --data '{
+    "flowJobName": "postgres_to_postgres_tutorial",
+    "requestedFlowState": "STATUS_TERMINATING"
+  }'
 ```

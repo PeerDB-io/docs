@@ -10,7 +10,7 @@ Let's look at how we can seamlessly perform Change-Data Capturing (CDC) from Pos
 
 ### Scenario
 
-Suppose you have a banking application running on PostgreSQL. There are two tables: "users" and "transactions." You want to sync these tables in real-time to Event Hubs topics. Let's see how we can make this happen within a few minutes and a few SQL commands using PeerDB.
+Suppose you have a banking application running on PostgreSQL. There are two tables: "users" and "transactions." You want to sync these tables in real-time to Event Hubs topics. Let's see how we can make this happen within a few minutes using PeerDB.
 
 ### Prerequisites
 
@@ -27,76 +27,74 @@ Suppose you have a banking application running on PostgreSQL. There are two tabl
 
 ### Step 1: Add PostgreSQL and Event Hubs Peers
 
-Run the following commands to let PeerDB know about the existing PostgreSQL and Event Hubs Peers.
+In the PeerDB UI (`http://localhost:3000`), go to **Peers** and click **New peer** to create a PostgreSQL peer (for example `test_pg_peer`) and an Event Hubs peer (for example `test_eh_peer`). See the [PostgreSQL connector guide](/connect/postgres/generic_postgres) for the source; the Event Hubs peer takes the connection details for each namespace you want to sync to.
 
-```sql
--- Connect to PeerDB
-psql "port=9900 host=localhost password=peerdb"
-
--- Add PostgreSQL and Event Hubs peers
-CREATE PEER postgres_peer FROM POSTGRES (...);
-CREATE PEER eventhubs_peer FROM EVENTHUBS (...);
-```
-
-Make sure to replace **`(…)`** with the appropriate connection details for both the PostgreSQL and Event Hubs instances. More details on adding Peers are available [here](/sql/commands/create-peer).
+You can also create peers programmatically with the [Create Peer API](/peerdb-api/endpoints/create-peer/overview).
 
 ### **Step 2: Real-Time CDC from PostgreSQL to Event Hubs**
 The mirror from PostgreSQL to Eventhubs is unique, in the sense that you can sync source tables **across namespaces**, 
 and you can **specify a column whose values will be used to route data** into the partitions of the event hub.
 
-To facilitate real-time Change Data Capture (CDC) from PostgreSQL to Event Hubs, set up your peers and then create a mirror using the following SQL syntax:
+Each destination in the table mapping takes the form `<namespace_name>.<eventhub_name>.<partition_key_column>`:
 
-```sql
-CREATE MIRROR IF NOT EXISTS <mirror-name>
-FROM <postgres-peer-name> TO <eventhubs-peer-name>
-WITH TABLE MAPPING(
-    <source-schema>.<table>:<namespace_name>.<eventhub_name>.<partition_key_column>,
-    ... -- Repeat as required for multiple tables
-)
-WITH(
-    max_batch_size = <number>,
-    publication_name = '<publication-name>'
-);
+- **`namespace_name`**: Name of the namespace in which you wish to sync to an eventhub. Namespaces are configured on the Event Hubs peer.
+- **`eventhub_name`**: Name of the eventhub in which you wish to sync the data. PeerDB creates the eventhub for you if it doesn't exist already.
+- **`partition_key_column`**: Column in the source table whose values will be used to route data into the partitions of the event hub.
+
+In the PeerDB UI, go to **Mirrors**, click **New mirror** and choose **CDC**. Pick the PostgreSQL peer as the source and the Event Hubs peer as the destination, select the source tables and set each destination in the form above, set the mirror options, then click **Validate Mirror** and **Create Mirror**.
+
+The equivalent [Create Mirror API](/peerdb-api/endpoints/create-mirror) call:
+
+```bash
+curl --request POST \
+  --url http://localhost:3000/api/v1/flows/cdc/create \
+  --header 'Authorization: Basic OnBlZXJkYg==' \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "connection_configs": {
+    "flow_job_name": "test_eh_mirror",
+    "source_name": "test_pg_peer",
+    "destination_name": "test_eh_peer",
+    "table_mappings": [
+      {
+        "source_table_identifier": "schema1.table1",
+        "destination_table_identifier": "mynamespace1.hub1.id"
+      },
+      {
+        "source_table_identifier": "schema1.table2",
+        "destination_table_identifier": "mynamespace2.hub2.id"
+      }
+    ],
+    "do_initial_snapshot": false,
+    "max_batch_size": 300000,
+    "publication_name": "test_publication"
+  }
+}'
 ```
 
-Example:
-
-```sql
-CREATE MIRROR IF NOT EXISTS test_eh_mirror
-FROM test_pg_peer TO test_eh_peer
-WITH TABLE MAPPING(
-    schema1.table1:mynamespace1.hub1.id,
-    schema1.table2:mynamespace2.hub2.id
-    -- Add more tables as required
-)
-WITH(
-    do_initial_copy = false,
-    max_batch_size = 300000,
-    publication_name = 'test_publication'
-);
-```
+The `Authorization` header is `Basic` followed by the base64 encoding of `:<PeerDB UI password>` (`OnBlZXJkYg==` is `:peerdb`).
 
 Parameters:
 
-- **`mirror-name`**: Desired name for the mirror.
-- **`postgres-peer-name`**: Name of the PostgreSQL peer.
-- **`eventhubs-peer-name`**: Name of the Event Hubs group peer.
-- **`namespace-name`**: Name of the namespace in which you wish to sync to an eventhub.
-- **`eventhub-name`**: Name of the eventhub in which you wish to sync the data. PeerDB creates the eventhub for you if it doesn't exist already.
-- **`partition_key_column`**: Column in the source table whose values will be used to route data into the partitions of the event hub.
+- **`flow_job_name`**: Desired name for the mirror.
+- **`source_name`**: Name of the PostgreSQL peer.
+- **`destination_name`**: Name of the Event Hubs peer.
+- **`table_mappings`**: Source tables and their `<namespace_name>.<eventhub_name>.<partition_key_column>` destinations. Repeat as required for multiple tables.
 - **`max_batch_size`**: Maximum number of records in a batch.
 - **`publication_name`**: Name of the publication.
 
-Remember to adjust placeholder values (\<...\>) with your specific details and preferences.
+Remember to adjust the example values with your specific details and preferences.
 The example above has been abbreviated for clarity; ensure you provide all the necessary mappings and configurations in practice.
 
 ### **Step 3: Validate the Mirror**
 
-Validate the mirror by checking if the number of messages in the topics matches the row count on the source table.
+Validate the mirror by checking if the number of messages in the event hubs matches the row count on the source table. Run this on the source PostgreSQL with `psql` or any Postgres client:
 
 ```sql
-SELECT COUNT(*) FROM postgres_peer.public.transactions;
+SELECT COUNT(*) FROM public.transactions;
 ```
+
+You can also check the rows synced per table on the mirror's page in the PeerDB UI.
 
 ### Step 4: Monitor the MIRROR
 
@@ -104,11 +102,19 @@ You can connect to `localhost:8085` to get full visibility into the different jo
 
 ![Managing Mirror](../../images/managing_mirror.png)
 
-### Step 5: DROP MIRROR
+### Step 5: Drop Mirror
 
-To make it easy in your development and test environments, PeerDB also introduces the DROP MIRROR command. DROP MIRROR drops all the underlying objects that CREATE MIRROR generates. More details are available in this [PR](https://github.com/PeerDB-io/peerdb/pull/93).
+To drop the mirror, open **Mirrors** in the PeerDB UI, click the delete icon next to the mirror and confirm. Dropping a mirror removes the underlying objects PeerDB created for it. More details are available in this [PR](https://github.com/PeerDB-io/peerdb/pull/93).
 
-```sql
--- drop the mirror
-DROP MIRROR real_time_cdc;
+You can also drop it with the [Change Mirror State API](/peerdb-api/endpoints/change-mirror-state):
+
+```bash
+curl --request POST \
+  --url http://localhost:3000/api/v1/mirrors/state_change \
+  --header 'Authorization: Basic OnBlZXJkYg==' \
+  --header 'Content-Type: application/json' \
+  --data '{
+  "flowJobName": "test_eh_mirror",
+  "requestedFlowState": "STATUS_TERMINATING"
+}'
 ```

@@ -37,11 +37,9 @@ PeerDB has comprehensive support for multiple Postgres native features that are 
 3. **Efficient replication TOAST (large) columns** - Other tools require you to set `REPLICA IDENTITY FULL` on your tables to reliably stream TOAST columns. This can affect the source Postgres database by increasing the resource (compute and IO) utilization. [Postgres](https://www.postgresql.org/docs/current/logical-replication-publication.html) also recommends this approach as a last fallback option. With PeerDB, we implemented a [caching mechanism](https://github.com/PeerDB-io/peerdb/pull/111) which eliminates the need of setting `REPLICA IDENTITY FULL` to replicate TOAST columns. This avoids additional load on the source, making it significantly safer than the former approach.
     
 
-## Usability- Simple UI or a Powerful SQL Layer
+## Usability - Simple UI and API
 
-Along with a simple UI to create PEERs and kick off MIRRORs, PeerDB provides a Postgres compatible SQL layer for data movement. This makes the life of data engineers much easier. They can develop pipelines using a framework they are familiar with, without needing to deal with custom UIs and REST APIs. They can use Postgres' 100s of integrations to build and manage data movement.
-
-None of the other tools provide a Postgres compatible SQL layer to manage data movement.
+PeerDB provides a simple UI to create peers and kick off mirrors, along with an [API](/peerdb-api/reference) for managing data movement programmatically. Data engineers can set up a pipeline in a few clicks and automate the same steps with any language or scheduler.
 
 Compared to Debezium, PeerDB is significantly [simpler to set up and manage](https://news.ycombinator.com/item?id=36910908). More on this topic coming soon!
 

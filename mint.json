@@ -1,6 +1,6 @@
 {
   "$schema": "https://mintlify.com/schema.json",
-  "name": "PeerDB Docs: Setup your ETL in minutes with SQL.",
+  "name": "PeerDB Docs: Setup your ETL in minutes.",
   "logo": {
     "dark": "/logo/docs-logo-dark.png",
     "light": "/logo/docs-logo-light.png"
@@ -16,11 +16,6 @@
     "url": "https://app.peerdb.cloud"
   },
   "anchors": [
-    {
-      "name": "SQL Reference",
-      "icon": "rectangle-terminal",
-      "url": "sql"
-    },
     {
       "name": "API Reference",
       "icon": "browser",
@@ -60,8 +55,7 @@
       "group": "Quickstart",
       "pages": [
         "quickstart/quickstart",
-        "quickstart/streams-quickstart",
-        "quickstart/sql-quickstart"
+        "quickstart/streams-quickstart"
       ]
     },
     {
@@ -194,8 +188,7 @@
             "usecases/streaming-query-replication/postgres-to-s3",
             "usecases/streaming-query-replication/postgres-to-snowflake"
           ]
-        },
-        "usecases/postgres-compatible-layer-for-bigquery-and-snowflake"
+        }
       ]
     },
     {
@@ -224,31 +217,6 @@
       ]
     },
     {
-      "group": "SQL Commands",
-      "pages": [
-        "sql/reference",
-        {
-          "group": "Peer Commands",
-          "pages": [
-            "sql/commands/create-peer",
-            "sql/commands/execute",
-            "sql/commands/drop-peer"
-          ]
-        },
-        {
-          "group": "Mirror Commands",
-          "pages": [
-            "sql/commands/create-mirror",
-            "sql/commands/drop-mirror",
-            "sql/commands/pause-mirror",
-            "sql/commands/resume-mirror",
-            "sql/commands/resync-mirror"
-          ]
-        },
-        "sql/commands/supported-connectors"
-      ]
-    },
-    {
       "group": "API Endpoints",
       "pages": [
         "peerdb-api/reference",
@@ -261,8 +229,7 @@
             "peerdb-api/endpoints/create-peer/kafka",
             "peerdb-api/endpoints/create-peer/snowflake"
           ]
-        }
-        ,
+        },
         "peerdb-api/endpoints/create-mirror",
         "peerdb-api/endpoints/peer-info",
         "peerdb-api/endpoints/mirror-logs",
@@ -297,6 +264,26 @@
     }
   },
   "redirects": [
+    {
+      "source": "/usecases/postgres-compatible-layer-for-bigquery-and-snowflake",
+      "destination": "/introduction",
+      "permanent": true
+    },
+    {
+      "source": "/sql",
+      "destination": "/peerdb-api/reference",
+      "permanent": true
+    },
+    {
+      "source": "/sql/:slug*",
+      "destination": "/peerdb-api/reference",
+      "permanent": true
+    },
+    {
+      "source": "/quickstart/sql-quickstart",
+      "destination": "/quickstart/quickstart",
+      "permanent": true
+    },
     {
       "source": "/usecases/Real-time CDC/:slug*",
       "destination": "/usecases/real-time-cdc/:slug*",
